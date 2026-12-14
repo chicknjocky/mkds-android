@@ -65,7 +65,26 @@
 #include "Main/System/init_after_startup.h"
 
 #undef KART_DRIFT_HEADING_MIN
-#define KART_DRIFT_HEADING_MIN 80
+#define KART_DRIFT_FLOOR_LOW 60
+#define KART_DRIFT_FLOOR_HIGH 100
+#define KART_HANDLING_STAT_MIN 274
+#define KART_HANDLING_STAT_Q12_PER_POINT 30
+
+static s32 GetKartDriftHeadingFloor(Kart *kart) {
+    s32 stat = kart->mPhysicalParam->mTurnRate - KART_HANDLING_STAT_MIN;
+    s32 level;
+
+    if (stat < 0) {
+        stat = 0;
+    }
+    level = stat * KART_HANDLING_STAT_Q12_PER_POINT;
+    if (level > 0x1000) {
+        level = 0x1000;
+    }
+    return KART_DRIFT_FLOOR_LOW + (((KART_DRIFT_FLOOR_HIGH - KART_DRIFT_FLOOR_LOW) * level) >> 12);
+}
+
+#define KART_DRIFT_HEADING_MIN GetKartDriftHeadingFloor(kart)
 #define KART_DRIFT_HEADING_FADE 0xfb0
 
 const int gKartCollisionSingleEffectIds[1] = {0x3a};

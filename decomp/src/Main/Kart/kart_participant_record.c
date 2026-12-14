@@ -1834,6 +1834,26 @@ void SetKartDriftCharge(Kart *kart, s32 charge) {
 #undef KART_TURN_COUNT_INTERVAL_FRAMES
 #define KART_TURN_COUNT_INTERVAL_FRAMES 60
 
+#define KART_DRIFT_CHARGE_SLOWEST_FRAMES 80
+#define KART_DRIFT_CHARGE_FASTEST_FRAMES 40
+#define KART_DRIFT_STAT_MIN 157
+#define KART_DRIFT_STAT_Q12_PER_POINT 27
+
+static s32 GetKartDriftChargeInterval(Kart *kart) {
+    s32 stat = kart->mPhysicalParam->mDriftTurnRate - KART_DRIFT_STAT_MIN;
+    s32 level;
+
+    if (stat < 0) {
+        stat = 0;
+    }
+    level = stat * KART_DRIFT_STAT_Q12_PER_POINT;
+    if (level > 0x1000) {
+        level = 0x1000;
+    }
+    return KART_DRIFT_CHARGE_SLOWEST_FRAMES -
+           (((KART_DRIFT_CHARGE_SLOWEST_FRAMES - KART_DRIFT_CHARGE_FASTEST_FRAMES) * level) >> 12);
+}
+
 void AdvanceKartDriftCharge(Kart *kart) {
     KartTurnEffects *turnEffects;
     u32 heldBits;
@@ -1866,7 +1886,7 @@ void AdvanceKartDriftCharge(Kart *kart) {
         }
 
         kart->mDriftCharge++;
-        kart->mTurnCountTimer = KART_TURN_COUNT_INTERVAL_FRAMES;
+        kart->mTurnCountTimer = GetKartDriftChargeInterval(kart);
 
         if (kart->mDriftCharge == KART_DRIFT_CHARGE_LEVEL_2) {
             turnEffects = GetKartTurnEffects(kart->mIndex);
