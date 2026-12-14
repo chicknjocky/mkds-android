@@ -1831,77 +1831,71 @@ void SetKartDriftCharge(Kart *kart, s32 charge) {
     StartSound(&kart->mSoundSource, 0xd2, 0x7f, 0);
 }
 
+#undef KART_TURN_COUNT_INTERVAL_FRAMES
+#define KART_TURN_COUNT_INTERVAL_FRAMES 60
+
 void AdvanceKartDriftCharge(Kart *kart) {
     KartTurnEffects *turnEffects;
-    u16 *leftTurnCounts;
-    u16 *rightTurnCounts;
-    u32 pressedBits;
+    u32 heldBits;
+    u32 requiredDirection;
     enum { ENTRY_INDEX_FIRST } entryIndex;
 
     if ((kart->mEntryFlags & (KART_ENTRY_CPU | KART_ENTRY_WIFI_PEER)) == 0) {
         if (kart->mDriftCharge >= KART_DRIFT_CHARGE_LEVEL_3) {
             return;
         }
-        kart->mTurnCountTimer = kart->mTurnCountTimer - 1;
-        if (kart->mTurnCountTimer > 0) {
+
+        if (kart->mTurnDirection > 0) {
+            requiredDirection = PAD_KEY_RIGHT;
+        } else if (kart->mTurnDirection < 0) {
+            requiredDirection = PAD_KEY_LEFT;
+        } else {
             return;
         }
+
         entryIndex = kart->mEntryIndex;
-        pressedBits = gInputSlots[entryIndex].mPressedBits;
-        if ((u16) (pressedBits & PAD_KEY_LEFT) != 0) {
-            leftTurnCounts = &kart->mLeftTurnCount;
-            if (kart->mAwayTurnCounter == leftTurnCounts) {
-                if (leftTurnCounts[1] == leftTurnCounts[0]) {
-                    leftTurnCounts[0]++;
-                    kart->mTurnCountTimer = KART_TURN_COUNT_INTERVAL_FRAMES;
-                }
-            } else if (leftTurnCounts[1] > leftTurnCounts[0]) {
-                leftTurnCounts[0]++;
-                kart->mDriftCharge = kart->mDriftCharge + 1;
-                kart->mTurnCountTimer = KART_TURN_COUNT_INTERVAL_FRAMES;
-                if (kart->mDriftCharge == KART_DRIFT_CHARGE_LEVEL_2) {
-                    turnEffects = GetKartTurnEffects(kart->mIndex);
-                    StartKartLevel2Effects(turnEffects,
-                                           (kart->mEntryFlags & KART_ENTRY_HAS_CHARACTER_ANIMATION) != 0 ? 1 : 0);
-                    StartSound(&kart->mSoundSource, 0xd2, 0x7f, 0);
-                }
-            }
-        } else if ((u16) (pressedBits & PAD_KEY_RIGHT) != 0) {
-            rightTurnCounts = &kart->mRightTurnCount;
-            if (kart->mTowardTurnCounter == rightTurnCounts) {
-                leftTurnCounts = &kart->mLeftTurnCount;
-                if (leftTurnCounts[0] > leftTurnCounts[1]) {
-                    rightTurnCounts[0] = rightTurnCounts[0] + 1;
-                    kart->mDriftCharge = kart->mDriftCharge + 1;
-                    kart->mTurnCountTimer = KART_TURN_COUNT_INTERVAL_FRAMES;
-                    if (kart->mDriftCharge == KART_DRIFT_CHARGE_LEVEL_2) {
-                        turnEffects = GetKartTurnEffects(kart->mIndex);
-                        StartKartLevel2Effects(turnEffects,
-                                               (kart->mEntryFlags & KART_ENTRY_HAS_CHARACTER_ANIMATION) != 0 ? 1 : 0);
-                        StartSound(&kart->mSoundSource, 0xd2, 0x7f, 0);
-                    }
-                }
-            } else {
-                leftTurnCounts = &kart->mLeftTurnCount;
-                if (leftTurnCounts[1] == leftTurnCounts[0]) {
-                    rightTurnCounts[0] = rightTurnCounts[0] + 1;
-                    kart->mTurnCountTimer = KART_TURN_COUNT_INTERVAL_FRAMES;
-                }
-            }
+        heldBits = gInputSlots[entryIndex].mBits;
+
+        if (!(heldBits & requiredDirection)) {
+            return;
+        }
+
+        if (kart->mTurnCountTimer > 0) {
+            kart->mTurnCountTimer--;
+            return;
+        }
+
+        kart->mDriftCharge++;
+        kart->mTurnCountTimer = KART_TURN_COUNT_INTERVAL_FRAMES;
+
+        if (kart->mDriftCharge == KART_DRIFT_CHARGE_LEVEL_2) {
+            turnEffects = GetKartTurnEffects(kart->mIndex);
+            StartKartLevel2Effects(
+                turnEffects,
+                (kart->mEntryFlags & KART_ENTRY_HAS_CHARACTER_ANIMATION) != 0 ? 1 : 0
+            );
+            StartSound(&kart->mSoundSource, 0xd2, SOUND_VOLUME_MAX, 0);
         }
     }
+
     if (kart->mDriftCharge != KART_DRIFT_CHARGE_LEVEL_3) {
         return;
     }
+
     turnEffects = GetKartTurnEffects(kart->mIndex);
+
     if ((kart->mEffectFlags & KART_EFFECT_NEAR_PLAYER_RANK) != 0) {
         StopKartTurnStartEffects(turnEffects);
         RequestKartLevel4EffectsRestart(turnEffects);
-        StartKartLevel3Effects(turnEffects, (kart->mEntryFlags & KART_ENTRY_HAS_CHARACTER_ANIMATION) != 0 ? 1 : 0);
+        StartKartLevel3Effects(
+            turnEffects,
+            (kart->mEntryFlags & KART_ENTRY_HAS_CHARACTER_ANIMATION) != 0 ? 1 : 0
+        );
     } else {
         StopKartTurnEffects(GetKartTurnEffects(kart->mIndex));
     }
-    kart->mDriftCharge = kart->mDriftCharge + 1;
+
+    kart->mDriftCharge++;
 }
 
 // A response-table entry with nothing to do: stores 0 and returns 0.
