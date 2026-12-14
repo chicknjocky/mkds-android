@@ -64,6 +64,10 @@
 #include "Main/Sound/map_object_sound_counter.h"
 #include "Main/System/init_after_startup.h"
 
+#undef KART_DRIFT_HEADING_MIN
+#define KART_DRIFT_HEADING_MIN 80
+#define KART_DRIFT_HEADING_FADE 0xfb0
+
 const int gKartCollisionSingleEffectIds[1] = {0x3a};
 const Vec4 gKartResetSecondQuaternion = {0, 0, 0, 0x1000};
 const Vec4 gKartResetThirdQuaternion = {0, 0, 0, 0x1000};
@@ -1195,7 +1199,7 @@ void AdvanceKartDriftTurnAngle(Kart *kart, int fromLowSpeedTurn) {
     if (kart->mDriftHeadingAnglePerFrame <= KART_DRIFT_HEADING_MIN) {
         kart->mDriftHeadingAnglePerFrame = KART_DRIFT_HEADING_MIN;
     } else {
-        kart->mDriftHeadingAnglePerFrame = MUL_FIXED12_NO_ROUND(kart->mDriftHeadingAnglePerFrame, 0xf33);
+        kart->mDriftHeadingAnglePerFrame = MUL_FIXED12_NO_ROUND(kart->mDriftHeadingAnglePerFrame, KART_DRIFT_HEADING_FADE);
     }
     AdvanceKartDriftCharge(kart);
     if (!(kart->mMotionFlags & KART_MOTION_ON_GROUND)) {
